@@ -10,6 +10,7 @@
     "sourceMap": true,
     "allowImportingTsExtensions": true,
     "emitDeclarationOnly": true,
+    "skipLibCheck": true,
     "module": "nodenext",
     "paths": {
       "@/*": [

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { shallowMount } from '@vue/test-utils'
 import { Slider } from '../src'
 
@@ -9,8 +9,8 @@ describe('SliderComponent', () => {
     })
 
     expect(wrapper.exists()).toBe(true)
-    expect(wrapper.find('.bg-gray-500').exists()).toBe(true)
-    expect(wrapper.find('.bg-green-500').exists()).toBe(true)
+    expect(wrapper.find('.formify-slider-track').exists()).toBe(true)
+    expect(wrapper.find('.formify-slider-fill').exists()).toBe(true)
   })
 
   it('clamps value within min and max', async () => {
@@ -35,7 +35,7 @@ describe('SliderComponent', () => {
     expect(wrapper.vm.model).toBe(8)
   })
 
-  it('updates value when dragging', async () => {
+  it('updates value when dragging with mouse or touch', async () => {
     const wrapper = shallowMount(Slider, {
       props: { modelValue: 0, min: 0, max: 100 },
     })
@@ -43,12 +43,39 @@ describe('SliderComponent', () => {
     const slider = wrapper.find('div.cursor-pointer')
     expect(slider.exists()).toBe(true)
 
-    await slider.trigger('mousedown', { clientX: 50 })
+    vi.spyOn(slider.element, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      width: 200,
+      top: 0,
+      right: 200,
+      bottom: 10,
+      height: 10,
+      x: 0,
+      y: 0,
+      toJSON: () => {},
+    })
 
-    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 200 }))
+    await slider.trigger('mousedown', { clientX: 50 })
+    window.dispatchEvent(new MouseEvent('mousemove', { clientX: 150 }))
     window.dispatchEvent(new MouseEvent('mouseup'))
 
-    expect(wrapper.emitted('update:modelValue')).toBeTruthy()
+    const emitted = wrapper.emitted('update:modelValue')
+    expect(emitted).toBeTruthy()
+    expect(emitted![0]).toEqual([25])
+    expect(emitted![1]).toEqual([75])
+  })
+
+  it('updates value via keyboard arrow keys', async () => {
+    const wrapper = shallowMount(Slider, {
+      props: { modelValue: 20, min: 0, max: 100, step: 5 },
+    })
+
+    const handle = wrapper.find('[role="slider"]')
+    await handle.trigger('keydown', { key: 'ArrowRight' })
+    expect(wrapper.emitted('update:modelValue')![0]).toEqual([25])
+
+    await handle.trigger('keydown', { key: 'Home' })
+    expect(wrapper.emitted('update:modelValue')![1]).toEqual([0])
   })
 
   it('renders markers correctly', () => {
@@ -57,7 +84,7 @@ describe('SliderComponent', () => {
       props: { markers, modelValue: 50 },
     })
 
-    const markerElements = wrapper.findAll('.h-3.w-px.bg-gray-400')
+    const markerElements = wrapper.findAll('.formify-slider-tick')
     expect(markerElements.length).toBe(markers.length)
   })
 
@@ -70,9 +97,9 @@ describe('SliderComponent', () => {
     expect(handle.exists()).toBe(true)
 
     await handle.trigger('mouseenter')
-    expect(wrapper.find('.bg-gray-800').exists()).toBe(true)
+    expect(wrapper.find('.formify-slider-tooltip').exists()).toBe(true)
 
     await handle.trigger('mouseleave')
-    expect(wrapper.find('.bg-gray-800').exists()).toBe(false)
+    expect(wrapper.find('.formify-slider-tooltip').exists()).toBe(false)
   })
 })

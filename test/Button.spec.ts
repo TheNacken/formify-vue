@@ -3,24 +3,44 @@ import { shallowMount } from '@vue/test-utils'
 import { Button } from '../src'
 
 describe('ButtonComponent', () => {
-  it('renders the assigned label', async () => {
+  it('renders the assigned label', () => {
     const label = 'Click me'
     const wrapper = shallowMount(Button, {
       props: { label },
     })
 
-    await wrapper.vm.$nextTick()
+    expect(wrapper.find('button').text()).toBe(label)
+  })
 
-    expect(wrapper.find('input').attributes('value')).toBe(label)
+  it('renders default slot content over label prop', () => {
+    const wrapper = shallowMount(Button, {
+      props: { label: 'Fallback' },
+      slots: { default: 'Start Game' },
+    })
+
+    expect(wrapper.find('button').text()).toBe('Start Game')
   })
 
   it('emits the click event', async () => {
     const wrapper = shallowMount(Button, {
-      props: { label: '' },
+      props: { label: 'Play' },
     })
 
-    await wrapper.find('input').trigger('click')
+    await wrapper.find('button').trigger('click')
 
     expect(wrapper.emitted('click')).toBeTruthy()
+  })
+
+  it('does not emit click when disabled or loading', async () => {
+    const wrapper = shallowMount(Button, {
+      props: { label: 'Play', disabled: true },
+    })
+
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.emitted('click')).toBeUndefined()
+
+    await wrapper.setProps({ disabled: false, loading: true })
+    await wrapper.find('button').trigger('click')
+    expect(wrapper.emitted('click')).toBeUndefined()
   })
 })

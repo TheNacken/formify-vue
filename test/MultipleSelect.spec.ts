@@ -39,12 +39,14 @@ describe('MultipleSelectComponent', () => {
     expect(wrapper.text()).toContain(text)
   })
 
-  it('sets the id attribute on the input', () => {
+  it('sets the id and placeholder attributes on the input', () => {
     const wrapper = shallowMount(MultipleSelect, {
-      props: { inputId: 'value' },
+      props: { inputId: 'value', placeholder: 'Add tag...' },
     })
 
-    expect(wrapper.find('input').attributes('id')).toBe('value')
+    const input = wrapper.find('input')
+    expect(input.attributes('id')).toBe('value')
+    expect(input.attributes('placeholder')).toBe('Add tag...')
   })
 
   it('focuses the input when the container is clicked', async () => {
@@ -120,16 +122,14 @@ describe('MultipleSelectComponent', () => {
 
     await setInputValue(wrapper, 'Alpha')
     await wrapper.find('input').trigger('keydown.enter')
-    expect(wrapper.html()).toContain('Alpha')
-
     await setInputValue(wrapper, 'Alpha')
     await wrapper.find('input').trigger('keydown.enter')
 
-    const occurrences = wrapper.html().match(/Alpha/g) || []
-    expect(occurrences.length).toBe(1)
+    const chips = wrapper.findAll('button[aria-label^="Remove "]')
+    expect(chips.length).toBe(1)
   })
 
-  it('removes a tag when the cancel icon is clicked', async () => {
+  it('removes a tag when the cancel button is clicked', async () => {
     const wrapper = mount(MultipleSelect, {
       props: { inputId: 'tag-input' },
       slots: { default: 'Label' },
@@ -140,13 +140,9 @@ describe('MultipleSelectComponent', () => {
     await input.trigger('keydown.enter')
     expect(wrapper.text()).toContain('TagToRemove')
 
-    const tagSpan = wrapper.findAll('span.m-1').find((span) => span.text().includes('TagToRemove'))
-
-    expect(tagSpan).toBeDefined()
-    if (tagSpan) {
-      const cancelButton = tagSpan.find('span.ml-2')
-      await cancelButton.trigger('mousedown')
-    }
+    const removeBtn = wrapper.find('button[aria-label="Remove TagToRemove"]')
+    expect(removeBtn.exists()).toBe(true)
+    await removeBtn.trigger('mousedown')
     expect(wrapper.text()).not.toContain('TagToRemove')
   })
 
@@ -173,7 +169,7 @@ describe('MultipleSelectComponent', () => {
     expect(liItems[0].text()).toBe('Dog')
   })
 
-  it('handles keyboard navigation (ArrowUp and ArrowDown) correctly', async () => {
+  it('handles keyboard navigation (ArrowUp and ArrowDown) and Escape correctly', async () => {
     const options = ['Red', 'Green', 'Blue']
     const wrapper = mount(MultipleSelect, {
       props: {
@@ -198,6 +194,9 @@ describe('MultipleSelectComponent', () => {
     await input.trigger('keydown', { key: 'ArrowUp' })
     listItems = wrapper.findAll('ul li')
     expect(listItems[0].classes()).toContain('bg-gray-200')
+
+    await input.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('ul').exists()).toBe(false)
   })
 
   it('adds an option when the user clicks on an autocomplete option', async () => {
@@ -221,12 +220,11 @@ describe('MultipleSelectComponent', () => {
     const wrapper = mount(MultipleSelect, {
       props: { inputId: 'search', autocompleteOptions: [] },
     })
-    // type a value and assert emission count and payload
     await setInputValue(wrapper, 'test')
     const emitted1 = wrapper.emitted('update:searchTerm')
     expect(emitted1).toHaveLength(1)
     expect(emitted1![0]).toEqual(['test'])
-    // clear the input and verify another emission with empty string
+
     await setInputValue(wrapper, '')
     const emitted2 = wrapper.emitted('update:searchTerm')
     expect(emitted2).toHaveLength(2)
@@ -239,17 +237,13 @@ describe('MultipleSelectComponent', () => {
       props: { inputId: 'tag-input', autocompleteOptions: options },
       attachTo: document.body,
     })
-    // populate options and focus
     await setInputValue(wrapper, '')
     await wrapper.find('input').trigger('focus')
     const items = wrapper.findAll('ul li')
-    // spy on scrollIntoView of the second option
     const targetEl = items[1].element as HTMLElement
     const spy = vi.spyOn(targetEl, 'scrollIntoView')
-    // move activeIndex to 1
     await wrapper.find('input').trigger('keydown', { key: 'ArrowDown' })
     await wrapper.find('input').trigger('keydown', { key: 'ArrowDown' })
-    // wait for watcher nextTick
     await nextTick()
     expect(spy).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' })
   })

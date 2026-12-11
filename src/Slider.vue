@@ -1,105 +1,216 @@
 <script setup lang="ts">
-import { ref, onUnmounted, watch, computed } from 'vue'
+import { ref, onUnmounted, watch, computed, useId } from 'vue'
 
 const model = defineModel<number>({ default: 0 })
-const props = defineProps({
-  min: { type: Number, default: 0 },
-  max: { type: Number, default: 100 },
-  step: { type: Number, default: 1 },
-  markers: { type: Array as () => number[], default: () => [] },
-})
+const props = withDefaults(
+  defineProps<{
+    min?: number
+    max?: number
+    step?: number
+    markers?: number[]
+    inputId?: string
+    disabled?: boolean
+    showValue?: boolean
+    unit?: string
+    error?: string
+    hint?: string
+  }>(),
+  {
+    min: 0,
+    max: 100,
+    step: 1,
+    markers: () => [],
+    disabled: false,
+    showValue: true,
+    unit: '',
+  },
+)
+
+const generatedId = useId()
+const resolvedId = computed(() => props.inputId || `formify-slider-${generatedId}`)
 
 const sliderRef = ref<HTMLElement | null>(null)
 const isDragging = ref(false)
 const isHovering = ref(false)
 
-// Value validation and stepping
+const clampAndStep = (value: number) => {
+  const clamped = Math.min(props.max, Math.max(props.min, value))
+  const stepped = Math.round(clamped / props.step) * props.step
+  return Math.min(props.max, Math.max(props.min, stepped))
+}
+
 watch(
   model,
   (newVal) => {
-    const clamped = Math.min(props.max, Math.max(props.min, newVal))
-    const stepped = Math.round(clamped / props.step) * props.step
+    const stepped = clampAndStep(newVal)
     if (stepped !== newVal) model.value = stepped
   },
   { immediate: true },
 )
 
-const calculateValue = (event: MouseEvent) => {
+const calculateValueFromClientX = (clientX: number) => {
   if (!sliderRef.value) return model.value
   const rect = sliderRef.value.getBoundingClientRect()
-  const rawValue = ((event.clientX - rect.left) / rect.width) * (props.max - props.min) + props.min
-  return Math.round(Math.min(props.max, Math.max(props.min, rawValue)) / props.step) * props.step
+  if (rect.width <= 0) return model.value
+  const rawValue = ((clientX - rect.left) / rect.width) * (props.max - props.min) + props.min
+  return clampAndStep(rawValue)
 }
 
-// Event handlers
 const handleMouseMove = (event: MouseEvent) => {
-  model.value = calculateValue(event)
+  if (props.disabled) return
+  model.value = calculateValueFromClientX(event.clientX)
 }
 
-const handleMouseUp = () => {
+const handleTouchMove = (event: TouchEvent) => {
+  if (props.disabled) return
+  const touch = event.touches[0] || event.changedTouches[0]
+  if (!touch) return
+  model.value = calculateValueFromClientX(touch.clientX)
+}
+
+const stopDragging = () => {
   isDragging.value = false
   window.removeEventListener('mousemove', handleMouseMove)
-  window.removeEventListener('mouseup', handleMouseUp)
+  window.removeEventListener('mouseup', stopDragging)
+  window.removeEventListener('touchmove', handleTouchMove)
+  window.removeEventListener('touchend', stopDragging)
+  window.removeEventListener('touchcancel', stopDragging)
 }
 
 const handleMouseDown = (event: MouseEvent) => {
+  if (props.disabled) return
   isDragging.value = true
-  model.value = calculateValue(event)
+  model.value = calculateValueFromClientX(event.clientX)
   window.addEventListener('mousemove', handleMouseMove)
-  window.addEventListener('mouseup', handleMouseUp)
+  window.addEventListener('mouseup', stopDragging)
 }
 
-onUnmounted(handleMouseUp)
+const handleTouchStart = (event: TouchEvent) => {
+  if (props.disabled) return
+  const touch = event.touches[0]
+  if (!touch) return
+  isDragging.value = true
+  model.value = calculateValueFromClientX(touch.clientX)
+  window.addEventListener('touchmove', handleTouchMove, { passive: true })
+  window.addEventListener('touchend', stopDragging)
+  window.addEventListener('touchcancel', stopDragging)
+}
 
-// Position calculations
-const percentage = computed(() => ((model.value - props.min) / (props.max - props.min)) * 100)
+const handleKeyDown = (event: KeyboardEvent) => {
+  if (props.disabled) return
+  switch (event.key) {
+    case 'ArrowRight':
+    case 'ArrowUp':
+      event.preventDefault()
+      model.value = clampAndStep(model.value + props.step)
+      break
+    case 'ArrowLeft':
+    case 'ArrowDown':
+      event.preventDefault()
+      model.value = clampAndStep(model.value - props.step)
+      break
+    case 'Home':
+      event.preventDefault()
+      model.value = props.min
+      break
+    case 'End':
+      event.preventDefault()
+      model.value = props.max
+      break
+  }
+}
 
-const markerPositions = computed(() =>
-  props.markers.map((marker) => ((marker - props.min) / (props.max - props.min)) * 100),
-)
+onUnmounted(stopDragging)
+
+const percentage = computed(() => {
+  const span = props.max - props.min
+  if (span <= 0) return 0
+  return ((model.value - props.min) / span) * 100
+})
+
+const markerPositions = computed(() => {
+  const span = props.max - props.min
+  if (span <= 0) return []
+  return props.markers.map((marker) => ((marker - props.min) / span) * 100)
+})
 </script>
 
 <template>
-  <div
-    ref="sliderRef"
-    class="relative m-2 mx-5 mb-8 h-1 cursor-pointer rounded-2xl bg-gray-500 text-gray-500"
-    @mousedown="handleMouseDown"
-  >
-    <!-- Progress bar -->
-    <div class="h-1 rounded-2xl bg-green-500" :style="{ width: `${percentage}%` }" />
-
-    <!-- Label slot -->
-    <div class="absolute -top-9 left-0 select-none">
-      <slot></slot>
-    </div>
-
-    <div
-      v-for="(position, index) in markerPositions"
-      :key="index"
-      class="absolute top-[calc(100%+0.25rem)] left-0 -translate-x-1/2"
-      :style="{ left: `${position}%` }"
-    >
-      <div class="h-3 w-px bg-gray-400" />
-      <span class="absolute top-full left-1/2 -translate-x-1/2 text-xs text-gray-500">
-        {{ props.markers[index] }}
+  <div class="w-full" :class="{ 'opacity-60': disabled }">
+    <div v-if="$slots.default || showValue" class="mb-2.5 flex items-center justify-between gap-2">
+      <label
+        v-if="$slots.default"
+        :for="resolvedId"
+        class="text-xs font-medium text-[var(--formify-text,#0f172a)] select-none"
+      >
+        <slot />
+      </label>
+      <span
+        v-if="showValue"
+        class="ml-auto font-mono text-xs font-semibold text-[var(--formify-primary,#2563eb)] tabular-nums"
+      >
+        {{ model }}{{ unit }}
       </span>
     </div>
 
-    <div
-      class="absolute top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full bg-green-500 shadow-lg"
-      :style="{ left: `${percentage}%` }"
-      @mouseenter="isHovering = true"
-      @mouseleave="isHovering = false"
-    >
+    <div class="px-2.5" :class="markers.length ? 'pb-6' : 'pb-2'">
       <div
-        v-if="isDragging || isHovering"
-        class="absolute bottom-full left-1/2 -translate-x-1/2 -translate-y-2 rounded-md bg-gray-800 px-2 py-1 text-sm text-white shadow-lg transition-opacity duration-200 select-none"
+        ref="sliderRef"
+        class="formify-slider-track relative h-1.5 touch-none rounded-full bg-slate-200"
+        :class="disabled ? 'cursor-not-allowed' : 'cursor-pointer'"
+        @mousedown="handleMouseDown"
+        @touchstart.prevent="handleTouchStart"
       >
-        {{ model }}
         <div
-          class="absolute top-full left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-gray-800"
+          class="formify-slider-fill h-1.5 rounded-full bg-[var(--formify-primary,#2563eb)]"
+          :style="{ width: `${percentage}%` }"
         />
+
+        <div
+          v-for="(position, index) in markerPositions"
+          :key="index"
+          class="pointer-events-none absolute top-[calc(100%+0.35rem)] -translate-x-1/2"
+          :style="{ left: `${position}%` }"
+        >
+          <div class="formify-slider-tick mx-auto h-2 w-px bg-slate-300" />
+          <span class="mt-0.5 block text-xs text-[var(--formify-muted,#64748b)]">
+            {{ props.markers[index] }}{{ unit }}
+          </span>
+        </div>
+
+        <div
+          :id="resolvedId"
+          role="slider"
+          :tabindex="disabled ? -1 : 0"
+          :aria-valuemin="min"
+          :aria-valuemax="max"
+          :aria-valuenow="model"
+          :aria-disabled="disabled"
+          class="formify-slider-thumb absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--formify-primary,#2563eb)] shadow-md transition-transform hover:scale-110 focus:ring-2 focus:ring-[var(--formify-border-focus,#2563eb)] focus:outline-none"
+          :class="disabled ? 'cursor-not-allowed' : 'cursor-grab active:cursor-grabbing'"
+          :style="{ left: `${percentage}%` }"
+          @mouseenter="isHovering = true"
+          @mouseleave="isHovering = false"
+          @keydown="handleKeyDown"
+        >
+          <div
+            v-if="isDragging || isHovering"
+            class="formify-slider-tooltip absolute bottom-full left-1/2 -translate-x-1/2 -translate-y-2 rounded-md bg-slate-900 px-2 py-1 text-xs font-medium whitespace-nowrap text-white shadow-lg transition-opacity duration-200 select-none"
+          >
+            {{ model }}{{ unit }}
+            <div
+              class="absolute top-full left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-slate-900"
+            />
+          </div>
+        </div>
       </div>
     </div>
+
+    <p v-if="error" class="mt-1 text-xs text-[var(--formify-error,#dc2626)]">
+      {{ error }}
+    </p>
+    <p v-else-if="hint" class="mt-1 text-xs text-[var(--formify-muted,#64748b)]">
+      {{ hint }}
+    </p>
   </div>
 </template>

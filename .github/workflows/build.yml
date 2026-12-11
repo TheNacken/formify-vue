@@ -3,9 +3,10 @@ name: Build
 on:
   push:
     branches:
+      - '**'
+  pull_request:
+    branches:
       - master
-      - feature/**
-      - bugfix/**
 
 jobs:
   build:
@@ -37,13 +38,13 @@ jobs:
         run: npm run build
 
       - name: Zip Build
-        if: github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
           sudo apt-get update && sudo apt-get install -y zip && \
           zip -r dist.zip dist/
 
       - name: Semantic Release
-        if: github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

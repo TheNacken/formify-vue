@@ -1,1 +1,14 @@
 @import 'tailwindcss';
+
+:root {
+  --formify-bg: #ffffff;
+  --formify-surface: #f8fafc;
+  --formify-surface-muted: #f1f5f9;
+  --formify-text: #0f172a;
+  --formify-muted: #64748b;
+  --formify-border: #cbd5e1;
+  --formify-border-focus: #2563eb;
+  --formify-primary: #2563eb;
+  --formify-primary-foreground: #ffffff;
+  --formify-error: #dc2626;
+}

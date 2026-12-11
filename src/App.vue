@@ -1,96 +1,98 @@
 <script setup lang="ts">
-import { Button, Checkbox, MultipleSelect, NumberInput, Select, Slider, TextInput } from './index'
 import { ref } from 'vue'
+import { Button, Checkbox, MultipleSelect, NumberInput, Select, Slider, TextInput } from './index'
 
-const multipleSelect = ref<string[]>([])
-const autocompleteSelect = ref<string[]>([])
-const autocompleteDuplicatesSelect = ref<string[]>([])
-const autocompleteNoCustomSelect = ref<string[]>([])
-const searchTermDemo = ref('')
+const duration = ref(5)
+const token = ref('')
+const tags = ref<string[]>(['Nature'])
+const searchTerm = ref('')
+const sortOrder = ref('top')
+const enabled = ref(true)
+const mediaTypes = ref<string[]>(['images', 'videos'])
+const frequency = ref(30)
+
+const sortOptions = [
+  { name: 'Top', value: 'top' },
+  { name: 'Hot', value: 'hot' },
+  { name: 'New', value: 'new' },
+]
 </script>
 
 <template>
-  <form>
-    <div>
-      <NumberInput :min="0" :max="100" :step="1" prefix="$" suffix="€" inputId="number-input">
-        Percentage</NumberInput
+  <div class="min-h-screen bg-slate-100 p-6 text-slate-900 antialiased">
+    <form
+      @submit.prevent
+      class="mx-auto max-w-xl space-y-5 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+    >
+      <h1 class="text-lg font-semibold">Formify Vue</h1>
+
+      <NumberInput input-id="duration" v-model="duration" :min="1" :max="60" :step="1" suffix="min">
+        Duration
+      </NumberInput>
+
+      <TextInput
+        input-id="token"
+        v-model="token"
+        type="password"
+        placeholder="Enter access token..."
       >
-      <NumberInput :min="0" :max="100" :step="1" suffix="€" inputId="number-input">
-        Percentage</NumberInput
-      >
-      <NumberInput :min="0" :max="100" :step="1" prefix="$" inputId="number-input">
-        Percentage</NumberInput
-      >
-      <NumberInput :min="0" :max="100" :step="1" inputId="number-input"> Percentage</NumberInput>
-    </div>
-    <Checkbox
-      name="checkbox-input-sm"
-      value="test"
-      input-id="checkbox-input-sm"
-      size="sm"
-    ></Checkbox>
-    <Checkbox
-      name="checkbox-input-md"
-      value="test"
-      input-id="checkbox-input-md"
-      size="md"
-    ></Checkbox>
-    <Checkbox
-      name="checkbox-input-lg"
-      value="test"
-      input-id="checkbox-input-lg"
-      size="lg"
-    ></Checkbox>
-    <Checkbox
-      name="checkbox-input-xl"
-      value="test"
-      input-id="checkbox-input-xl"
-      size="xl"
-    ></Checkbox>
-    <MultipleSelect input-id="multiple-select-input" v-model="multipleSelect">Test</MultipleSelect>
-    <MultipleSelect
-      input-id="multiple-select-input"
-      v-model="autocompleteSelect"
-      :autocomplete-options="['test', 'test2']"
-      >Test</MultipleSelect
-    >
-    <MultipleSelect
-      input-id="multiple-select-input"
-      v-model="autocompleteDuplicatesSelect"
-      :autocomplete-options="['test', 'test2']"
-      :prevent-duplicates="false"
-      >Test</MultipleSelect
-    >
-    <MultipleSelect
-      input-id="multiple-select-input"
-      v-model="autocompleteNoCustomSelect"
-      :autocomplete-options="['test', 'test2', 'test3', 'test4', 'test5', 'test6', 'test7']"
-      :allow-custom="false"
-      >Test</MultipleSelect
-    >
-    <Select
-      :options="[
-        { name: 'test', value: 'test' },
-        { name: 'Testsetsetsetsteste', value: 'atdzatdwtuzdtatzdtaz' },
-      ]"
-      input-id="select-input"
-      >Test</Select
-    >
-    <div class="m-4">
-      <label for="search-term-demo" class="mb-2 block font-semibold">Search-term demo:</label>
+        Access Token
+      </TextInput>
+
       <MultipleSelect
-        input-id="search-term-demo"
-        v-model="multipleSelect"
-        v-model:searchTerm="searchTermDemo"
-        :autocomplete-options="['Apple', 'Banana', 'Cherry']"
+        input-id="tags"
+        v-model="tags"
+        v-model:search-term="searchTerm"
+        :autocomplete-options="['Nature', 'Minimal', 'Space', 'Tech']"
+        placeholder="Add or filter tags..."
       >
-        Type to filter
+        Tags
       </MultipleSelect>
-      <p class="mt-2">Currently typing: {{ searchTermDemo }}</p>
-    </div>
-    <Slider></Slider>
-    <Slider :max="100" :min="0" :step="1" :markers="[0, 25, 50, 75, 100]"></Slider>
-    <TextInput class="h-50" input-id="text-input"></TextInput>
-    <Button label="Test" @click="console.log('test')"></Button>
-  </form>
+
+      <Select input-id="sort" v-model="sortOrder" :options="sortOptions"> Sort Order </Select>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <Checkbox input-id="enabled" name="enabled" value="yes" v-model="enabled" size="md">
+          Enabled
+        </Checkbox>
+        <Checkbox
+          input-id="images"
+          name="media"
+          value="images"
+          v-model="mediaTypes"
+          size="sm"
+          variant="pill"
+        >
+          Images
+        </Checkbox>
+        <Checkbox
+          input-id="videos"
+          name="media"
+          value="videos"
+          v-model="mediaTypes"
+          size="sm"
+          variant="pill"
+        >
+          Videos
+        </Checkbox>
+      </div>
+
+      <Slider
+        input-id="frequency"
+        v-model="frequency"
+        :min="0"
+        :max="120"
+        :step="5"
+        unit="s"
+        :markers="[0, 30, 60, 90, 120]"
+      >
+        Frequency
+      </Slider>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <Button variant="outline">Cancel</Button>
+        <Button type="submit" variant="primary">Submit</Button>
+      </div>
+    </form>
+  </div>
 </template>

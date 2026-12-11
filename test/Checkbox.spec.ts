@@ -5,7 +5,7 @@ import { Checkbox } from '../src'
 import { CheckIcon } from '../src/icons'
 
 describe('CheckboxComponent', () => {
-  it('renders the slot content', () => {
+  it('renders the slot content inside a clickable label', () => {
     const text = 'Hello'
     const wrapper = shallowMount(Checkbox, {
       props: {
@@ -19,6 +19,9 @@ describe('CheckboxComponent', () => {
       },
     })
 
+    const label = wrapper.find('label')
+    expect(label.exists()).toBe(true)
+    expect(label.attributes('for')).toBe('value')
     expect(wrapper.text()).toBe(text)
   })
 
@@ -50,7 +53,6 @@ describe('CheckboxComponent', () => {
     expect(wrapper.find('input').attributes('id')).toBe('value')
   })
 
-  //TODO - simplify this test, see: https://test-utils.vuejs.org/guide/advanced/v-model
   it('toggles checkbox correctly (boolean model)', async () => {
     const wrapper = shallowMount(Checkbox, {
       props: {

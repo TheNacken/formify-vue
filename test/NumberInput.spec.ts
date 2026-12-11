@@ -56,4 +56,16 @@ describe('NumberInputComponent', () => {
     expect(wrapper.emitted('update:modelValue')).toBeTruthy()
     expect(wrapper.emitted('update:modelValue')![0]).toEqual([10])
   })
+
+  it('displays error message when error prop is set', () => {
+    const wrapper = shallowMount(NumberInput, {
+      props: {
+        inputId: 'input-id',
+        error: 'Must be >= 0.5',
+      },
+    })
+
+    expect(wrapper.text()).toContain('Must be >= 0.5')
+    expect(wrapper.find('input').attributes('aria-invalid')).toBe('true')
+  })
 })
